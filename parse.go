@@ -116,7 +116,13 @@ func (p *Parser) ParseTypedMediaFields(path string, probe sdk.ParseProbe) []sdk.
 // readSidecar returns supported metadata from the sibling JSON sidecar.
 func readSidecar(path string) sidecarMetadata {
 	var metadata sidecarMetadata
-	f, err := os.Open(sidecarPath(path))
+	name := sidecarPath(path)
+	// Opening a FIFO for reading blocks until a writer appears, which would
+	// hang the scan on a "clip.json" that is not a regular file.
+	if info, err := os.Stat(name); err != nil || !info.Mode().IsRegular() {
+		return metadata
+	}
+	f, err := os.Open(name)
 	if err != nil {
 		// Intentional: a missing/unreadable sidecar is the common case (most
 		// media has no sidecar at all), not a fault. Callers fall back to
@@ -231,7 +237,9 @@ func captureDate(path string, probe sdk.ParseProbe, sidecar sidecarMetadata) (ti
 // Sortable primary browse axis. We instead drop the (untrustworthy) clock time
 // and keep only the local calendar date at a fixed UTC hour.
 var (
-	tzLayouts   = []string{time.RFC3339}
+	// "Z0700" is the no-colon offset QuickTime writes in
+	// com.apple.quicktime.creationdate ("2021-07-14T09:30:15+0200").
+	tzLayouts   = []string{time.RFC3339, "2006-01-02T15:04:05Z0700"}
 	noTZLayouts = []string{
 		"2006-01-02",
 		"2006:01:02 15:04:05",
