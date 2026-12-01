@@ -21,8 +21,12 @@ on:
         required: false
         type: string
 
+permissions: {}
+
 jobs:
   fast-conformance:
+    permissions:
+      contents: read
     name: fast conformance
     runs-on: ubuntu-latest
     steps:
@@ -81,6 +85,8 @@ jobs:
   # The required race job stays parallel to the fast conformance job so PR latency
   # grows only by the slower of the two, not their sum.
   race:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout plugin
@@ -127,6 +133,8 @@ jobs:
   # Untrusted sidecar JSON and capture-date strings get bounded scheduled fuzz
   # time without adding provider/network work or emulator cost to the PR gate.
   fuzz:
+    permissions:
+      contents: read
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     strategy:
