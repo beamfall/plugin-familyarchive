@@ -20,6 +20,7 @@ package familyarchive
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -135,11 +136,12 @@ func readSidecar(path string) sidecarMetadata {
 		return metadata
 	}
 	if err := json.Unmarshal(b, &metadata); err != nil {
-		// A wrong-typed canonical field fails the strict decode part-way
-		// through; discard the partial result and let the per-key pass below
-		// re-read every field, so one wrong-typed field drops only that field
-		// rather than the whole sidecar.
-		metadata = sidecarMetadata{}
+		// The decoder skips fields whose JSON types do not match. Preserve
+		// the other fields, including case variants accepted by the decoder.
+		var typeError *json.UnmarshalTypeError
+		if !errors.As(err, &typeError) {
+			return sidecarMetadata{}
+		}
 	}
 	var raw map[string]json.RawMessage
 	if json.Unmarshal(b, &raw) != nil {
@@ -158,11 +160,9 @@ func readSidecar(path string) sidecarMetadata {
 	//
 	// rawString reads only fields whose JSON value is itself a string; a
 	// field with an unexpected type (e.g. captureDate as a JSON number)
-	// fails to decode into a string and is skipped. This pass runs on every
-	// sidecar — not only when the strict decode fails — because the strict
-	// decode matches none of the legacy keys, so a well-typed sidecar carrying
-	// only legacy keys would otherwise silently yield nothing. Canonical
-	// camelCase values, when present, always win over their legacy fallbacks.
+	// fails to decode into a string and is skipped. This pass reads the legacy
+	// keys on every sidecar because the struct decode matches only canonical
+	// keys. Populated canonical values win over their legacy fallbacks.
 	rawString := func(key string) string {
 		var s string
 		if json.Unmarshal(raw[key], &s) != nil {
@@ -215,19 +215,24 @@ func sourceFolder(path string) string {
 
 // captureDate returns the best local capture date from sidecar, tags, or mtime.
 func captureDate(path string, probe sdk.ParseProbe, sidecar sidecarMetadata) (time.Time, bool) {
-	if date := firstNonEmpty(sidecar.CaptureDate, tagValue(probe.Tags, "creation_time", "date", "datetimeoriginal", "date_time_original", "com.apple.quicktime.creationdate")); date != "" {
-		return parseCaptureDate(date)
+	if date, ok := parseCaptureDate(sidecar.CaptureDate); ok {
+		return date, true
+	}
+	for _, key := range []string{"creation_time", "date", "datetimeoriginal", "date_time_original", "com.apple.quicktime.creationdate"} {
+		if date, ok := parseCaptureDate(probe.Tags[key]); ok {
+			return date, true
+		}
 	}
 	info, err := os.Stat(path)
 	if err != nil {
-		// Intentional: no sidecar/tag date and the file itself can't be
+		// Intentional: no usable sidecar/tag date and the file itself can't be
 		// stat'd (e.g. transient scan-time race). Fall back to "not found"
 		// rather than erroring, matching Parse's tolerance of unresolvable
 		// capture dates.
 		return time.Time{}, false
 	}
 	// Filesystem mtime is import/copy time, not true capture time; use it only
-	// as a best-effort fallback when no sidecar or embedded date exists.
+	// as a best-effort fallback when no valid sidecar or embedded date exists.
 	return info.ModTime().UTC(), true
 }
 

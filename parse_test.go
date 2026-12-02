@@ -5,7 +5,33 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	sdk "github.com/beamfall/plugin-sdk"
 )
+
+func TestCaptureDateSkipsMalformedHigherPriorityValues(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "clip.mp4")
+	if err := os.WriteFile(path, []byte("fixture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fallback := time.Date(2024, time.March, 4, 5, 6, 7, 0, time.UTC)
+	if err := os.Chtimes(path, fallback, fallback); err != nil {
+		t.Fatal(err)
+	}
+	sidecar := sidecarMetadata{CaptureDate: "unknown"}
+	probe := sdk.ParseProbe{Tags: map[string]string{
+		"creation_time": "invalid",
+		"date":          "2023-01-02",
+	}}
+	want := time.Date(2023, time.January, 2, 12, 0, 0, 0, time.UTC)
+	if got, ok := captureDate(path, probe, sidecar); !ok || !got.Equal(want) {
+		t.Fatalf("tag fallback = %v, %t; want %v", got, ok, want)
+	}
+	delete(probe.Tags, "date")
+	if got, ok := captureDate(path, probe, sidecar); !ok || !got.Equal(fallback) {
+		t.Fatalf("mtime fallback = %v, %t; want %v", got, ok, fallback)
+	}
+}
 
 // TestSidecarPathCleansTraversal pins the filepath.Clean defense-in-depth in
 // sidecarPath(): a ".."-bearing path must resolve to the cleaned sidecar path,
@@ -57,6 +83,18 @@ func TestReadSidecarLegacyKeys(t *testing.T) {
 				t.Fatalf("readSidecar(...) = %+v, want %+v", got, v.want)
 			}
 		})
+	}
+}
+
+func TestReadSidecarKeepsValidKeysAroundAFieldTypeError(t *testing.T) {
+	dir := t.TempDir()
+	const sidecar = `{"TITLE":"Example title","captureDate":42,"CAMERAMAKE":"Example camera","camera_model":"Example model"}`
+	if err := os.WriteFile(filepath.Join(dir, "clip.json"), []byte(sidecar), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	want := sidecarMetadata{Title: "Example title", CameraMake: "Example camera", CameraModel: "Example model"}
+	if got := readSidecar(filepath.Join(dir, "clip.mp4")); got != want {
+		t.Fatalf("sidecar = %#v, want %#v", got, want)
 	}
 }
 
