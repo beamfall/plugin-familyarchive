@@ -214,6 +214,35 @@ func TestParseTypedMediaFieldsConformance(t *testing.T) {
 	})
 }
 
+func TestParserUsesFirstValidSidecarCaptureDate(t *testing.T) {
+	for _, tc := range []struct {
+		name, sidecar string
+		year          int
+	}{
+		{"canonical date wins", `{"captureDate":"2019-01-02","capture_date":"2018-01-02"}`, 2019},
+		{"malformed canonical date falls through", `{"captureDate":"unknown","capture_date":"2018-01-02","date":"2017-01-02"}`, 2018},
+		{"malformed legacy date falls through", `{"capture_date":"unknown","date":"2017-01-02"}`, 2017},
+		{"malformed sidecar dates fall back to tags", `{"captureDate":"unknown","date":"invalid"}`, 2024},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "clip.json"), []byte(tc.sidecar), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(dir, "clip.mp4")
+			probe := sdk.ParseProbe{Tags: map[string]string{"creation_time": "2024-01-02"}}
+			parser := familyarchive.New()
+			if got, ok := parser.Parse(path, probe); !ok || got.Year != tc.year {
+				t.Errorf("Parse() year = %d, %t; want %d", got.Year, ok, tc.year)
+			}
+			assertParsedFieldsEqual(t, parser.ParseTypedMediaFields(path, probe), []sdk.ParsedField{
+				{Name: "source-folder", Text: filepath.Base(dir)},
+				{Name: "capture-date", Date: time.Date(tc.year, time.January, 2, 12, 0, 0, 0, time.UTC)},
+			})
+		})
+	}
+}
+
 func TestParseTypedMediaFieldsMTimeFallback(t *testing.T) {
 	p := familyarchive.New()
 	dir := t.TempDir()
