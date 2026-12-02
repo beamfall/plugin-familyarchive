@@ -10,7 +10,9 @@ import (
 )
 
 var (
-	fuzzTZLayouts   = []string{time.RFC3339}
+	// Keep in step with tzLayouts: the no-colon offset is what QuickTime
+	// writes in com.apple.quicktime.creationdate.
+	fuzzTZLayouts   = []string{time.RFC3339, "2006-01-02T15:04:05Z0700"}
 	fuzzNoTZLayouts = []string{
 		"2006-01-02",
 		"2006:01:02 15:04:05",
@@ -71,6 +73,7 @@ func FuzzParseCaptureDate(f *testing.F) {
 		"",
 		"2020-06-15T09:00:00Z",
 		"2020-06-15T09:00:00-04:00",
+		"2021-07-14T09:30:15+0200",
 		"2019-05-04",
 		"2015:12:31 23:30:00",
 		"2020-06-15 09:00:00",
