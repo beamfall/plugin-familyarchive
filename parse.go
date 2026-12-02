@@ -162,7 +162,7 @@ func readSidecar(path string) sidecarMetadata {
 	// field with an unexpected type (e.g. captureDate as a JSON number)
 	// fails to decode into a string and is skipped. This pass reads the legacy
 	// keys on every sidecar because the struct decode matches only canonical
-	// keys. Populated canonical values win over their legacy fallbacks.
+	// keys. Populated canonical text values win over their legacy fallbacks.
 	rawString := func(key string) string {
 		var s string
 		if json.Unmarshal(raw[key], &s) != nil {
@@ -172,7 +172,19 @@ func readSidecar(path string) sidecarMetadata {
 	}
 	metadata.Title = firstNonEmpty(metadata.Title, rawString("title"))
 	metadata.Summary = firstNonEmpty(metadata.Summary, rawString("summary"))
-	metadata.CaptureDate = firstNonEmpty(metadata.CaptureDate, rawString("captureDate"), rawString("capture_date"), rawString("capture-date"), rawString("date"), rawString("creation_time"))
+	// A malformed date must not hide a valid alias in the same sidecar.
+	// Check validity here only when there are distinct values to choose from.
+	metadata.CaptureDate = strings.TrimSpace(metadata.CaptureDate)
+	for _, key := range []string{"captureDate", "capture_date", "capture-date", "date", "creation_time"} {
+		alias := strings.TrimSpace(rawString(key))
+		if alias == "" || alias == metadata.CaptureDate {
+			continue
+		}
+		if _, ok := parseCaptureDate(metadata.CaptureDate); ok {
+			break
+		}
+		metadata.CaptureDate = alias
+	}
 	metadata.CameraMake = firstNonEmpty(metadata.CameraMake, rawString("cameraMake"), rawString("camera_make"))
 	metadata.CameraModel = firstNonEmpty(metadata.CameraModel, rawString("cameraModel"), rawString("camera_model"))
 	return metadata
