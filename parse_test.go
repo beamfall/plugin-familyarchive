@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // TestSidecarPathCleansTraversal pins the filepath.Clean defense-in-depth in
@@ -93,5 +94,21 @@ func TestPluginIDMatchesBundleID(t *testing.T) {
 func TestClassHomeVideoMatchesBundleLabel(t *testing.T) {
 	if _, ok := Bundle().MediaClassLabels[classHomeVideo]; !ok {
 		t.Fatalf("Bundle().MediaClassLabels has no entry for classHomeVideo %q", classHomeVideo)
+	}
+}
+
+// QuickTime writes com.apple.quicktime.creationdate with a colon-less zone
+// offset ("+0200"), which time.RFC3339 rejects. It is an explicitly supported
+// capture-date tag, so the instant must be kept like any other zoned date.
+func TestParseCaptureDateQuickTimeOffset(t *testing.T) {
+	for raw, want := range map[string]time.Time{
+		"2021-07-14T09:30:15+0200":     time.Date(2021, 7, 14, 7, 30, 15, 0, time.UTC),
+		"2021-07-14T09:30:15.250-0700": time.Date(2021, 7, 14, 16, 30, 15, 250_000_000, time.UTC),
+		"2021-07-14T09:30:15Z":         time.Date(2021, 7, 14, 9, 30, 15, 0, time.UTC),
+	} {
+		got, ok := parseCaptureDate(raw)
+		if !ok || !got.Equal(want) {
+			t.Errorf("parseCaptureDate(%q) = %v, %v; want %v", raw, got, ok, want)
+		}
 	}
 }
