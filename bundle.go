@@ -13,7 +13,7 @@ func Bundle() sdk.Bundle {
 		ID:                   PluginID,
 		Version:              "0.1.4",
 		SDKFloor:             "0.4.7",
-		SDKCeiling:           "0.4.7",
+		SDKCeiling:           "0.6.0",
 		DisplayName:          sdk.LocaleString{"en": "Archive", "fr": "Archives"},
 		MediaLabel:           sdk.LocaleString{"en": "Video", "fr": "Vidéo"},
 		MediaClasses:         []string{"video", "image"},
