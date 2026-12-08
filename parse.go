@@ -24,8 +24,10 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	sdk "github.com/beamfall/plugin-sdk"
 )
@@ -200,15 +202,31 @@ func sidecarPath(path string) string {
 	return strings.TrimSuffix(path, ext) + ".json"
 }
 
-// titleFromPath derives a title from the parent folder, then the file stem.
+// cameraStem matches default camera and phone file stems (IMG_1234, DSC01234,
+// PXL_20240101_120000, MVI_0007). They say nothing about the video, so the
+// folder name titles such a file instead.
+var cameraStem = regexp.MustCompile(`(?i)^(img|mvi|dsc|dscn|pxl|vid|mov|gopr|gx|dji|mah|clip|mvi)[ _-]?\d[\w -]*$`)
+
+// titleFromPath derives a title from the file stem. A camera-default stem is
+// titled by the parent folder alone; a stem with no letters ("009") is titled
+// "<folder> - <stem>" so a course folder of numbered lessons stays distinct.
 func titleFromPath(path string) string {
-	dir := filepath.Dir(path)
-	if dir != "." && dir != "/" {
-		if title := cleanName(filepath.Base(dir)); title != "" {
-			return title
-		}
+	stem := cleanName(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
+	folder := ""
+	if dir := filepath.Dir(path); dir != "." && dir != "/" {
+		folder = cleanName(filepath.Base(dir))
 	}
-	return cleanName(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
+	switch {
+	case stem == "":
+		return folder
+	case folder == "":
+		return stem
+	case cameraStem.MatchString(stem):
+		return folder
+	case !strings.ContainsFunc(stem, unicode.IsLetter):
+		return folder + " - " + stem
+	}
+	return stem
 }
 
 // sourceFolder surfaces the parent directory's name as a filterable Media

@@ -76,7 +76,21 @@ func TestParseConformance(t *testing.T) {
 			Probe: sdk.ParseProbe{
 				Tags: map[string]string{"datetimeoriginal": "2015:12:25 14:00:00"},
 			},
-			Want:   sdk.ParsedMedia{Title: "Family", Class: "home-video", Year: 2015},
+			Want:   sdk.ParsedMedia{Title: "holiday", Class: "home-video", Year: 2015},
+			WantOK: true,
+		},
+		{
+			// A camera-default stem says nothing: the folder titles it.
+			Name:   "camera stem takes the folder title",
+			Path:   "Family/IMG_1234.mov",
+			Want:   sdk.ParsedMedia{Title: "Family", Class: "home-video"},
+			WantOK: true,
+		},
+		{
+			// Numbered lessons stay distinct and keep their course folder.
+			Name:   "numbered stem keeps its course folder",
+			Path:   "Course One/009.mp4",
+			Want:   sdk.ParsedMedia{Title: "Course One - 009", Class: "home-video"},
 			WantOK: true,
 		},
 	})
@@ -369,8 +383,8 @@ func TestSidecarPresent(t *testing.T) {
 		if !ok {
 			t.Fatalf("Parse(...) ok = false, want true")
 		}
-		if got.Title != filepath.Base(dir) {
-			t.Errorf("Title = %q, want dir-derived title %q", got.Title, filepath.Base(dir))
+		if got.Title != "nosidecar" {
+			t.Errorf("Title = %q, want file-stem title %q", got.Title, "nosidecar")
 		}
 	})
 }
