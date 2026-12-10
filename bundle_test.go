@@ -71,3 +71,43 @@ func TestBundleMediaLabels(t *testing.T) {
 		}
 	}
 }
+
+// TestBundleLibraryTypes pins the LibraryTypes declaration (ADR-0248,
+// CORE-4026): the bundle validates cleanly and exposes the archive folder type
+// with its en/fr copy, icon, group, and folder bounds.
+func TestBundleLibraryTypes(t *testing.T) {
+	b := Bundle()
+	if err := sdk.ValidateBundle(b); err != nil {
+		t.Fatalf("sdk.ValidateBundle(Bundle()) = %v, want nil", err)
+	}
+	spec, ok := sdk.LibraryTypeByID(b, "archive")
+	if !ok {
+		t.Fatalf("sdk.LibraryTypeByID(Bundle(), %q) not found", "archive")
+	}
+	if spec.Group != sdk.LibraryGroupLocal {
+		t.Errorf("LibraryType %q Group = %q, want %q", spec.ID, spec.Group, sdk.LibraryGroupLocal)
+	}
+	if spec.Icon != "people" {
+		t.Errorf("LibraryType %q Icon = %q, want %q", spec.ID, spec.Icon, "people")
+	}
+	if spec.Setup.Kind != sdk.LibrarySetupFolder {
+		t.Errorf("LibraryType %q Setup.Kind = %q, want %q", spec.ID, spec.Setup.Kind, sdk.LibrarySetupFolder)
+	}
+	wantFolders := sdk.LibraryFolderRange{Min: 1, Max: 0}
+	if spec.Setup.Folders != wantFolders {
+		t.Errorf("LibraryType %q Setup.Folders = %+v, want %+v", spec.ID, spec.Setup.Folders, wantFolders)
+	}
+	for locale, want := range map[string]string{"en": "Family archive", "fr": "Archives familiales"} {
+		if got := spec.DisplayName[locale]; got != want {
+			t.Errorf("LibraryType %q DisplayName[%q] = %q, want %q", spec.ID, locale, got, want)
+		}
+	}
+	for locale, want := range map[string]string{
+		"en": "Letters, scans and family records.",
+		"fr": "Lettres, numérisations et documents de famille.",
+	} {
+		if got := spec.Description[locale]; got != want {
+			t.Errorf("LibraryType %q Description[%q] = %q, want %q", spec.ID, locale, got, want)
+		}
+	}
+}

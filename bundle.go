@@ -20,6 +20,20 @@ func Bundle() sdk.Bundle {
 		MediaClasses:         []string{"video", "image"},
 		IdentificationPolicy: sdk.IdentificationPolicyQueue,
 		Accent:               "#4B8A7A",
+		LibraryTypes: []sdk.LibraryTypeSpec{{
+			ID:          "archive",
+			DisplayName: sdk.LocaleString{"en": "Family archive", "fr": "Archives familiales"},
+			Description: sdk.LocaleString{
+				"en": "Letters, scans and family records.",
+				"fr": "Lettres, numérisations et documents de famille.",
+			},
+			Icon:  "people",
+			Group: sdk.LibraryGroupLocal,
+			Setup: sdk.LibrarySetupSpec{
+				Kind:    sdk.LibrarySetupFolder,
+				Folders: sdk.LibraryFolderRange{Min: 1},
+			},
+		}},
 		MediaFields: []sdk.FieldSpec{
 			{Name: "class", Type: "text",
 				Label: sdk.LocaleString{"en": "Class", "fr": "Classe"}},
